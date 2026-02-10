@@ -21,6 +21,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, ValidationError, conint
 from crewai import Agent, Crew, Task as CrewTask, LLM
 
+import config
 from models.schemas import (
     Task,
     DayPlan,
@@ -66,10 +67,10 @@ class PlanningAgent:
 
     def __init__(
         self,
-        model: str = "ollama/qwen2.5:7b-instruct", #qwen3:latest
-        base_url: str = "http://localhost:11434",
-        temperature: float = 0.2,
-        max_llm_retries: int = 2,
+        model: str = config.model, #qwen3:latest
+        base_url: str = config.base_url,
+        temperature: float = config.temperature,
+        max_llm_retries: int = config.max_llm_retries,
     ) -> None:
         self.llm = LLM(
             model=model,
