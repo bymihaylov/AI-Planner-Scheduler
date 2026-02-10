@@ -198,3 +198,16 @@ class FeedbackRequest(BaseModel):
     """Request payload for submitting one or more feedback events."""
 
     events: List[FeedbackEvent]
+
+PreferredWindow = Literal["morning", "afternoon", "evening", "any"]
+
+class TaskSchedulingHint(BaseModel):
+    task_id: UUID
+    priority: int = Field(..., ge=1, le=100)  # lower = higher priority
+    preferred_window: PreferredWindow = "any"
+
+class SchedulingPolicy(BaseModel):
+    strategy: Literal["first_fit_with_priorities"] = "first_fit_with_priorities"
+    if_no_slot: Literal["move_to_next_day", "skip_task"] = "move_to_next_day"
+    hints: List[TaskSchedulingHint]
+    notes: Optional[str] = None
