@@ -18,6 +18,6 @@ app.include_router(feedback_router, prefix="/api")
 def health():
     return {"ok": True}
 
-@app.get("/api/gcalender_events")
+@app.get("/api/calendar/events")
 def google_calender_events():
     return calendar_service.get_events()
