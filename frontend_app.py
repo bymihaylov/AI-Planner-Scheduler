@@ -18,7 +18,7 @@ from config import backend_url as BACKEND_URL
 
 st.set_page_config(page_title="AI Planner", layout="wide")
 
-st.title("🧠 AI Planner MVP")
+st.title("AI Planner")
 
 # -----------------------------
 # Session state
@@ -42,18 +42,29 @@ goal_text = st.text_area(
     placeholder="Example: Learn data structures in one week",
 )
 
-days = st.slider("Planning horizon (days)", min_value=1, max_value=14, value=7)
+start_date = st.date_input("Start date", datetime.today())
+days = st.number_input("Planning horizon (days)", min_value=1, max_value=14, value=7)
+range_event = st.selectbox("Pick range", ["daily", "weekly"])
+max_minutes_per_day = st.number_input("Maximum number of minutes per day", min_value=1, max_value=480 ,value=15)
+
+# print(f"[DBG] {start_date=}, {days=}, {range_event=}, {max_minutes_per_day=}")
+# print(f"[DBG] {type(start_date)=}, {type(days)=}, {type(range_event)=}, {type(max_minutes_per_day)=}")
 
 if st.button("Generate Plan"):
     if not goal_text.strip():
         st.warning("Please enter a goal.")
     else:
+        json = {
+                "goal_text": goal_text,
+                "days": int(days),
+                "range": range_event,
+                "max_minutes_per_day": int(max_minutes_per_day),
+                "start_date": start_date.isoformat() if start_date else None,
+            }
+        print(f"[DBG] {json=}")
         resp = requests.post(
             f"{BACKEND_URL}/goal",
-            json={
-                "goal_text": goal_text,
-                "days": days,
-            },
+            json=json,
         )
 
         if resp.status_code != 200:
