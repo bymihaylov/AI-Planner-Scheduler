@@ -47,7 +47,7 @@ if __name__ == "__main__":
     print("-------------------------------------")
     print(f"Frontend URL: {frontend_url}")
     print(f"Backend URL: {backend_url}")
-
+    print("-------------------------------------")
     try:
         backend.wait()
         frontend.wait()
