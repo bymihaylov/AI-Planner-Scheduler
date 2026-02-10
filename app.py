@@ -49,7 +49,6 @@ if __name__ == "__main__":
     print(f"Backend URL: {backend_url}")
 
     try:
-        # Wait for processes
         backend.wait()
         frontend.wait()
     except KeyboardInterrupt:
