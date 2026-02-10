@@ -211,3 +211,8 @@ class SchedulingPolicy(BaseModel):
     if_no_slot: Literal["move_to_next_day", "skip_task"] = "move_to_next_day"
     hints: List[TaskSchedulingHint]
     notes: Optional[str] = None
+
+class ImprovePlanRequest(BaseModel):
+    plan_id: UUID
+    target_plan_score: conint(ge=0, le=100) = 85
+    max_attempts: conint(ge=1, le=5) = 3
