@@ -3,3 +3,4 @@
 .idea/workspace.xml
 SECRETS/credentials.json
 token.json
+*.zip
