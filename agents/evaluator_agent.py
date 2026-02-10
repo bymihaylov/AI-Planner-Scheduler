@@ -76,9 +76,7 @@ class EvaluatorAgent:
             adjustments=None,
         )
 
-    def evaluate_schedule(
-        self, plan: Plan, schedule: ScheduleResult, profile: UserProfile
-    ) -> EvaluationReport:
+    def evaluate_schedule(self, plan: Plan, schedule: ScheduleResult, profile: UserProfile) -> EvaluationReport:
         """Assess the quality of a schedule.
 
         This MVP implementation focuses on detecting late scheduled deep
