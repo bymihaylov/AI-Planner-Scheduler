@@ -74,6 +74,7 @@ if st.button("Generate Plan"):
             data = resp.json()
             st.session_state.plan = data["plan"]
             st.session_state.plan_id = data["plan"]["plan_id"]
+            st.session_state.plan_eval = data["evaluation"]
             st.session_state.schedule = None
             st.success("Plan generated!")
 
@@ -97,7 +98,38 @@ if st.session_state.plan:
 - 🧠 Difficulty: {task['difficulty']}
 - 🏷 {task['type']}
 """)
+    score = (st.session_state.plan_eval or {}).get("plan_score", 0) or 0
+    st.subheader(f"Plan score: {score}")
+# ------------
+# Improve plan
+# -------------
+if st.session_state.plan_id and st.session_state.plan_eval:
+    score = st.session_state.plan_eval.get("plan_score", 0) or 0
 
+    st.subheader("Improve Plan")
+
+    target = st.slider("Target plan score", 50, 100, 85)
+    max_attempts = st.slider("Max improvement attempts", 1, 5, 3)
+
+    if st.button("✨ Improve plan using evaluation feedback"):
+        resp = requests.post(
+            f"{BACKEND_URL}/plan/improve",
+            json={
+                "plan_id": st.session_state.plan_id,
+                "target_plan_score": target,
+                "max_attempts": max_attempts,
+            },
+        )
+
+        if resp.status_code != 200:
+            st.error(resp.text)
+        else:
+            data = resp.json()
+            st.session_state.plan = data["plan"]
+            st.session_state.plan_id = data["plan"]["plan_id"]
+            st.session_state.plan_eval = data["evaluation"]
+            st.success(f"Improvement done in {data['attempts']} attempts. Best score: {st.session_state.plan_eval.get('plan_score')}")
+            st.rerun()
 # -----------------------------
 # Scheduling
 # -----------------------------
