@@ -30,6 +30,7 @@ class Storage:
                 CREATE TABLE IF NOT EXISTS plans (
                     plan_id TEXT PRIMARY KEY,
                     created_at TEXT NOT NULL,
+                    goal TEXT NOT NULL,
                     json TEXT NOT NULL
                 )
             """)
@@ -101,18 +102,20 @@ class Storage:
 
     def save_plan(self, plan: Plan) -> None:
         payload = plan.model_dump_json()
+        goal = plan.goal_text
         created_at = plan.created_at.isoformat()
 
         with self._conn() as conn:
             conn.execute(
                 """
-                INSERT INTO plans(plan_id, created_at, json)
-                VALUES(?, ?, ?)
+                INSERT INTO plans(plan_id, created_at, goal, json)
+                VALUES(?, ?, ?, ?)
                 ON CONFLICT(plan_id) DO UPDATE SET
                     created_at=excluded.created_at,
+                    goal=excluded.goal,
                     json=excluded.json
                 """,
-                (str(plan.plan_id), created_at, payload),
+                (str(plan.plan_id), created_at,goal, payload),
             )
             conn.commit()
 
