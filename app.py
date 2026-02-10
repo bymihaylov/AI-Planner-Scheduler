@@ -44,10 +44,10 @@ if __name__ == "__main__":
     time.sleep(2)  # give backend time to boot
     frontend = run_frontend()
 
-    print("-------------------------------------")
+    print("----------------------------------------")
     print(f"Frontend URL: {frontend_url}")
     print(f"Backend URL: {backend_url}")
-    print("-------------------------------------")
+    print("----------------------------------------")
     try:
         backend.wait()
         frontend.wait()
