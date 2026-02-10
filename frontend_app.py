@@ -1,0 +1,153 @@
+import requests
+import streamlit as st
+from datetime import datetime
+
+def pretty_dt(dt_str : str) -> str:
+    """
+    Convert ISO datetime string to human-readable format.
+    Example:
+    2026-02-10T09:00:00+02:00 → Tue 10 Feb, 09:00
+    """
+    try:
+        dt = datetime.fromisoformat(dt_str)
+        return dt.strftime("%a %d %b, %H:%M")
+    except Exception:
+        return dt_str
+
+from config import backend_url as BACKEND_URL
+
+st.set_page_config(page_title="AI Planner", layout="wide")
+
+st.title("🧠 AI Planner MVP")
+
+# -----------------------------
+# Session state
+# -----------------------------
+if "plan_id" not in st.session_state:
+    st.session_state.plan_id = None
+
+if "plan" not in st.session_state:
+    st.session_state.plan = None
+
+if "schedule" not in st.session_state:
+    st.session_state.schedule = None
+
+# -----------------------------
+# Goal creation
+# -----------------------------
+st.header("1️⃣ Create a Goal")
+
+goal_text = st.text_area(
+    "What do you want to achieve?",
+    placeholder="Example: Learn data structures in one week",
+)
+
+days = st.slider("Planning horizon (days)", min_value=1, max_value=14, value=7)
+
+if st.button("Generate Plan"):
+    if not goal_text.strip():
+        st.warning("Please enter a goal.")
+    else:
+        resp = requests.post(
+            f"{BACKEND_URL}/goal",
+            json={
+                "goal_text": goal_text,
+                "days": days,
+            },
+        )
+
+        if resp.status_code != 200:
+            st.error(f"Backend error: {resp.text}")
+        else:
+            print(resp.text)
+            data = resp.json()
+            st.session_state.plan = data["plan"]
+            st.session_state.plan_id = data["plan"]["plan_id"]
+            st.session_state.schedule = None
+            st.success("Plan generated!")
+
+# -----------------------------
+# Display plan
+# -----------------------------
+if st.session_state.plan:
+    st.header("2️⃣ Generated Plan")
+
+    plan = st.session_state.plan
+
+    for day in plan["days"]:
+        with st.expander(f"📅 {day['date']}"):
+            if not day["tasks"]:
+                st.caption("No tasks")
+            for task in day["tasks"]:
+                st.markdown(
+                    f"""
+**{task['title']}**
+- ⏱ {task['estimated_minutes']} min
+- 🧠 Difficulty: {task['difficulty']}
+- 🏷 {task['type']}
+""")
+
+# -----------------------------
+# Scheduling
+# -----------------------------
+if st.session_state.plan_id:
+    st.header("3️⃣ Schedule Plan")
+
+    if st.button("Schedule & Create Calendar Events"):
+        resp = requests.post(
+            f"{BACKEND_URL}/schedule",
+            json={"plan_id": st.session_state.plan_id},
+        )
+
+        if resp.status_code != 200:
+            st.error(f"Scheduling failed: {resp.text}")
+        else:
+            st.session_state.schedule = resp.json()
+            st.success("Schedule created and pushed to Google Calendar!")
+
+# -----------------------------
+# Show schedule
+# -----------------------------
+if st.session_state.schedule:
+    st.header("4️⃣ Schedule Result")
+
+    schedule = st.session_state.schedule["schedule"]
+    evaluation = st.session_state.schedule["evaluation"]
+
+    st.subheader("📌 Scheduled Events")
+
+    for e in schedule["scheduled_events"]:
+        st.markdown(
+            f"""
+- 🗓 **{pretty_dt(e['start'])} → {pretty_dt(e['end'])}**
+- 🔗 Event ID: `{e['calendar_event_id']}`
+"""
+        )
+
+    if schedule["unscheduled_tasks"]:
+        st.subheader("⚠️ Unscheduled Tasks")
+        for task_id, reason in schedule["unscheduled_tasks"].items():
+            st.markdown(f"- `{task_id}` → {reason}")
+
+    st.subheader("📊 Evaluation")
+    st.json(evaluation)
+
+# -----------------------------
+# Calendar viewer
+# -----------------------------
+if st.session_state.schedule:
+    st.header("5️⃣ Google Calendar (read-only)")
+
+    if st.button("Refresh Calendar Events"):
+        resp = requests.get(f"{BACKEND_URL}/calendar/events")
+
+        if resp.status_code != 200:
+            st.error("Failed to fetch calendar events")
+        else:
+            events = resp.json()
+            for e in events:
+                st.markdown(
+                    f"""
+    - 🗓 **{pretty_dt(e['start'])} → {pretty_dt(e['end'])}**
+    - 📌 {e['summary']}
+    """)
