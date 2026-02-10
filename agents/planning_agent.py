@@ -68,7 +68,7 @@ class PlanningAgent:
     def __init__(
         self,
         model: str = config.model, #qwen3:latest
-        base_url: str = config.base_url,
+        base_url: str = config.base_ollama_url,
         temperature: float = config.temperature,
         max_llm_retries: int = config.max_llm_retries,
     ) -> None:
