@@ -1,18 +1,12 @@
-"""
-Implementation of the EvaluatorAgent.
-
-The EvaluatorAgent provides lightweight heuristics for judging plan and
-schedule quality.  Its primary role in the MVP is to detect overloaded
-days, excessive task counts and simple violations of user preferences.
-It produces an `EvaluationReport` containing a combined system health score,
-individual plan and schedule scores, a list of issues and recommended
-adjustments to the user profile.  The adjustment logic is rudimentary
-but illustrates how feedback loops can modify the user's settings.
-"""
 from __future__ import annotations
 
-from typing import List
+import json
+from typing import List, Optional, Dict, Any
 
+from crewai import LLM, Agent, Crew, Task as CrewTask
+from pydantic import ValidationError
+
+import config
 from models.schemas import (
     Plan,
     ScheduleResult,
@@ -24,26 +18,36 @@ from models.schemas import (
 
 
 class EvaluatorAgent:
-    """Scores plans and schedules and recommends profile adjustments."""
+    """Scores plans/schedules and recommends profile adjustments (LLM + heuristics)."""
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        model: str = config.model,
+        base_url: str = config.base_ollama_url,
+        temperature: float = config.temperature,
+        max_retries: int = config.max_llm_retries,
+        enable_llm: bool = True,
+    ) -> None:
+        self.enable_llm = enable_llm
+        self.max_retries = max_retries
 
-    def evaluate_plan(
-        self, plan: Plan, profile: UserProfile
-    ) -> EvaluationReport:
-        """Assess the quality of a plan.
+        self.llm = LLM(model=model, base_url=base_url, temperature=temperature)
+        self._reviewer = Agent(
+            role="Plan & Schedule Evaluator",
+            goal="Evaluate plan and schedule quality and output a strict EvaluationReport JSON.",
+            backstory="You are strict. You output ONLY valid JSON matching the schema. No markdown.",
+            llm=self.llm,
+            verbose=False,
+        )
 
-        Checks include counting tasks per day, total daily minutes and
-        distribution of work across the date range.  A simple scoring
-        algorithm deducts points for overloaded days.  Adjustments are
-        suggested if the plan consistently exceeds the user's preferred
-        session length.
-        """
+    # -----------------------------
+    # Heuristic baseline (always valid)
+    # -----------------------------
+
+    def _heuristic_plan(self, plan: Plan, profile: UserProfile) -> EvaluationReport:
         issues: List[EvaluationIssue] = []
         score = 100
 
-        # Penalise days with too many tasks or too many minutes.
         for day in plan.days:
             if len(day.tasks) > 4:
                 score -= 5
@@ -55,6 +59,7 @@ class EvaluatorAgent:
                         related_task_ids=[t.id for t in day.tasks],
                     )
                 )
+
             if day.total_minutes > profile.preferred_session_minutes * 2:
                 score -= 5
                 issues.append(
@@ -66,7 +71,6 @@ class EvaluatorAgent:
                     )
                 )
 
-        # Bound the score between 0 and 100
         score = max(0, min(100, score))
         return EvaluationReport(
             plan_score=score,
@@ -76,30 +80,17 @@ class EvaluatorAgent:
             adjustments=None,
         )
 
-    def evaluate_schedule(self, plan: Plan, schedule: ScheduleResult, profile: UserProfile) -> EvaluationReport:
-        """Assess the quality of a schedule.
-
-        This MVP implementation focuses on detecting late scheduled deep
-        work tasks.  It assumes deep work should start before the
-        profile's `deep_work_latest_start` time.  Additional checks could
-        include overlap detection, context switching penalties and buffer
-        validation.
-        """
+    def _heuristic_schedule(self, plan: Plan, schedule: ScheduleResult, profile: UserProfile) -> EvaluationReport:
         issues: List[EvaluationIssue] = []
         score = 100
 
         latest_allowed = profile.deep_work_latest_start
+
+        # Task lookup
+        task_by_id = {t.id: t for d in plan.days for t in d.tasks}
+
         for evt in schedule.scheduled_events:
-            # Find the corresponding task in the plan to inspect type.
-            task = None
-            for day in plan.days:
-                for t in day.tasks:
-                    if t.id == evt.task_id:
-                        task = t
-                        break
-                if task:
-                    break
-            # Penalise deep work scheduled too late.
+            task = task_by_id.get(evt.task_id)
             if task and task.type == "deep_work":
                 if evt.start.time() > latest_allowed:
                     score -= 5
@@ -108,46 +99,175 @@ class EvaluatorAgent:
                             severity="medium",
                             type="schedule",
                             message=(
-                                f"Deep work task '{task.title}' scheduled at {evt.start.time()} later than"
-                                f" preferred latest start {latest_allowed}"
+                                f"Deep work '{task.title}' starts at {evt.start.time()} "
+                                f"after preferred latest start {latest_allowed}"
                             ),
                             related_task_ids=[task.id],
                         )
                     )
 
-        # Bound the score and combine with a placeholder plan score of 100.
         score = max(0, min(100, score))
-        system_health = score
         return EvaluationReport(
             plan_score=None,
             schedule_score=score,
-            system_health=system_health,
+            system_health=score,
             issues=issues,
             adjustments=None,
         )
 
-    def update_profile_based_on_feedback(
-        self,
-        profile: UserProfile,
-        completed_events: int,
-        missed_events: int,
-    ) -> EvaluationAdjustments:
-        """Adjust the user profile after reviewing feedback.
+    # -----------------------------
+    # LLM layer
+    # -----------------------------
 
-        This simple rule decreases the daily load multiplier if more than 30%
-        of tasks were missed, and increases it slightly if fewer than 10%
-        were missed.  It returns an `EvaluationAdjustments` structure that can
-        be merged into the profile by the service layer.
-        """
-        total = completed_events + missed_events
-        if total == 0:
-            return EvaluationAdjustments()
-        missed_rate = missed_events / total
-        adjustments = EvaluationAdjustments()
-        if missed_rate > 0.3:
-            # Reduce workload
-            adjustments.daily_load_multiplier = max(0.7, profile.daily_load_multiplier * 0.9)
-        elif missed_rate < 0.1:
-            # Increase workload within bounds
-            adjustments.daily_load_multiplier = min(1.0, profile.daily_load_multiplier * 1.05)
-        return adjustments
+    def _compact_inputs(
+        self,
+        plan: Plan,
+        schedule: Optional[ScheduleResult],
+        profile: UserProfile,
+        baseline: EvaluationReport,
+    ) -> Dict[str, Any]:
+        plan_payload = {
+            "plan_id": str(plan.plan_id),
+            "goal_text": plan.goal_text,
+            "range": plan.range,
+            "days": [
+                {
+                    "date": str(d.date),
+                    "tasks": [
+                        {
+                            "id": str(t.id),
+                            "title": t.title,
+                            "estimated_minutes": t.estimated_minutes,
+                            "difficulty": t.difficulty,
+                            "type": t.type,
+                        }
+                        for t in d.tasks
+                    ],
+                }
+                for d in plan.days
+            ],
+        }
+
+        schedule_payload = None
+        if schedule is not None:
+            schedule_payload = {
+                "scheduled_events": [
+                    {
+                        "task_id": str(e.task_id),
+                        "start": e.start.isoformat(),
+                        "end": e.end.isoformat(),
+                    }
+                    for e in schedule.scheduled_events
+                ],
+                "unscheduled_tasks": {str(k): v for k, v in schedule.unscheduled_tasks.items()},
+            }
+
+        profile_payload = {
+            "preferred_session_minutes": profile.preferred_session_minutes,
+            "daily_load_multiplier": profile.daily_load_multiplier,
+            "deep_work_latest_start": profile.deep_work_latest_start.isoformat(),
+            "min_buffer_minutes": profile.min_buffer_minutes,
+        }
+
+        baseline_payload = baseline.model_dump(mode="json")
+
+        return {
+            "plan": plan_payload,
+            "schedule": schedule_payload,
+            "profile": profile_payload,
+            "baseline": baseline_payload,
+        }
+
+    def _llm_prompt(self, inputs: Dict[str, Any]) -> str:
+        return f"""
+Return ONLY valid JSON. No markdown. No explanations.
+
+You must output an object matching the EvaluationReport schema:
+
+EvaluationReport fields:
+- evaluated_at: ISO datetime string (e.g. "2026-02-10T12:34:56")
+- plan_score: integer 0-100 or null
+- schedule_score: integer 0-100 or null
+- system_health: integer 0-100 (required)
+- issues: list of EvaluationIssue
+- adjustments: object or null
+
+EvaluationIssue:
+- severity: "low"|"medium"|"high"
+- type: "plan"|"schedule"|"profile"
+- message: string
+- related_task_ids: list of UUID strings (only use IDs from the input plan)
+
+EvaluationAdjustments (optional):
+- daily_load_multiplier: 0.5-1.2 or null
+- deep_work_latest_start: time string "HH:MM:SS" or null
+- min_buffer_minutes: 0-60 or null
+- notes: string or null
+
+Rules:
+- Do NOT invent task IDs.
+- Prefer fewer, higher-quality issues.
+- If schedule is null: schedule_score must be null and no schedule-specific issues.
+- You may refine the baseline issues/messages and propose sensible adjustments.
+
+INPUT_JSON:
+{json.dumps(inputs, ensure_ascii=False)}
+""".strip()
+
+    def _repair_prompt(self, bad: str, err: str) -> str:
+        return f"""
+Output ONLY valid JSON matching EvaluationReport schema. No markdown.
+
+Validation error:
+{err}
+
+Bad output:
+{bad}
+
+Return corrected JSON.
+""".strip()
+
+    def _run_llm(self, prompt: str) -> Optional[EvaluationReport]:
+        last_out = ""
+        last_err: Exception | None = None
+
+        for attempt in range(self.max_retries + 1):
+            crew_task = CrewTask(
+                description=prompt if attempt == 0 else self._repair_prompt(last_out, str(last_err)),
+                expected_output="Valid JSON only.",
+                agent=self._reviewer,
+            )
+            crew = Crew(agents=[self._reviewer], tasks=[crew_task], verbose=False)
+            out = str(crew.kickoff()).strip()
+            last_out = out
+
+            try:
+                parsed = json.loads(out)
+                return EvaluationReport.model_validate(parsed)
+            except (json.JSONDecodeError, ValidationError) as e:
+                last_err = e
+                continue
+
+        return None
+
+    # -----------------------------
+    # Public API
+    # -----------------------------
+
+    def evaluate_plan(self, plan: Plan, profile: UserProfile) -> EvaluationReport:
+        baseline = self._heuristic_plan(plan, profile)
+        if not self.enable_llm:
+            return baseline
+
+        inputs = self._compact_inputs(plan, None, profile, baseline)
+        report = self._run_llm(self._llm_prompt(inputs))
+        return report or baseline
+
+    def evaluate_schedule(self, plan: Plan, schedule: ScheduleResult, profile: UserProfile) -> EvaluationReport:
+        baseline = self._heuristic_schedule(plan, schedule, profile)
+        if not self.enable_llm:
+            return baseline
+
+        inputs = self._compact_inputs(plan, schedule, profile, baseline)
+        report = self._run_llm(self._llm_prompt(inputs))
+        return report or baseline
