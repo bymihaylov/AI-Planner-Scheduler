@@ -4,8 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d9a124fd-76aa-464b-918a-7891085450bd" name="Changes" comment="rename title">
-      <change afterPath="$PROJECT_DIR$/LICENSE" afterDir="false" />
+    <list default="true" id="d9a124fd-76aa-464b-918a-7891085450bd" name="Changes" comment="apache 2.0 license">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/FinalsProject.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/FinalsProject.iml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -23,6 +24,18 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "bymihaylov"
+  }
+}]]></component>
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/bymihaylov/AI-Planner.git",
+    "accountId": "79b5c5cb-992c-4a58-b69d-b07fabbe02e4"
+  }
+}]]></component>
   <component name="ProjectColorInfo"><![CDATA[{
   "associatedIndex": 6
 }]]></component>
@@ -74,7 +87,7 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1770546690632</updated>
-      <workItem from="1770546691683" duration="54149000" />
+      <workItem from="1770546691683" duration="54315000" />
     </task>
     <task id="LOCAL-00001" summary="mvp schema + inital commit project structure">
       <option name="closed" value="true" />
@@ -284,14 +297,40 @@
       <option name="project" value="LOCAL" />
       <updated>1770753307956</updated>
     </task>
-    <option name="localTasksCounter" value="27" />
+    <task id="LOCAL-00027" summary="apache 2.0 license">
+      <option name="closed" value="true" />
+      <created>1770753616909</created>
+      <option name="number" value="00027" />
+      <option name="presentableId" value="LOCAL-00027" />
+      <option name="project" value="LOCAL" />
+      <updated>1770753616909</updated>
+    </task>
+    <task id="LOCAL-00028" summary="apache 2.0 license">
+      <option name="closed" value="true" />
+      <created>1770753703522</created>
+      <option name="number" value="00028" />
+      <option name="presentableId" value="LOCAL-00028" />
+      <option name="project" value="LOCAL" />
+      <updated>1770753703522</updated>
+    </task>
+    <option name="localTasksCounter" value="29" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="api: done" />
     <MESSAGE value="bugfix:change method" />
     <MESSAGE value="inital google calender support" />
     <MESSAGE value="add example credentials.json" />
@@ -316,7 +355,8 @@
     <MESSAGE value="add improvement to the plan request" />
     <MESSAGE value="improving tasks" />
     <MESSAGE value="rename title" />
-    <option name="LAST_COMMIT_MESSAGE" value="rename title" />
+    <MESSAGE value="apache 2.0 license" />
+    <option name="LAST_COMMIT_MESSAGE" value="apache 2.0 license" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/FinalsProject$__init__.coverage" NAME="__init__ Coverage Results" MODIFIED="1770556243901" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/models" />
